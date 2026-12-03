@@ -146,6 +146,51 @@ test("overview supports a product without guides or images", async () => {
   const pane = document.getElementById("tab-pane");
   assert.equal(pane.querySelectorAll(".doc-card").length, 0);
   assert.equal(pane.querySelectorAll(".overview-status").length, 1);
+  assert.equal(pane.querySelectorAll(".overview-release").length, 0);
+});
+
+test("overview reports availability for the newest versioned release", async () => {
+  const core = catalog.products[0].images.filter(image => image.release);
+  function release(version, revision, results) {
+    const tag = `v${version}-rhaiv.${revision}`;
+    return {
+      tag, upstreamVersion: version, allBuilt: results.every(found => found === true),
+      components: results.map((found, index) => {
+        const { repository } = core[index];
+        return { repository, tag, found, registryUrl: `https://${repository}` };
+      }),
+    };
+  }
+  const older = [
+    release("0.1.9", 20, [true, true, true, true]),
+    release("0.1.10", 2, [true, true, true, true]),
+  ];
+  for (const [results, label, color] of [
+    [[true, true, true, true], "Complete", "pill-ok"],
+    [[true, true, true], "Incomplete", "pill-warn"],
+    [[true, false, false, false], "Incomplete", "pill-warn"],
+    [[null, false, false, false], "Incomplete", "pill-warn"],
+    [[false, false, false, false], "Missing", "pill-bad"],
+    [null, "Missing", "pill-bad"],
+  ]) {
+    const latest = results && release("0.1.10", 11, results);
+    const releases = latest ? [...older, latest] : [];
+    const { document } = await boot({ status: { products: [{ key: "openshell", releases }] } });
+    const [summary] = document.getElementById("tab-pane").querySelectorAll(".overview-release");
+    assert.equal(summary.querySelectorAll(`.${color}`)[0].textContent, label);
+    assert.equal(summary.querySelectorAll(".overview-release-tag")[0]?.textContent, latest?.tag);
+  }
+});
+
+test("overview distinguishes a pending snapshot from a failed snapshot", async () => {
+  let rejectStatus;
+  const statusGate = new Promise((_resolve, reject) => { rejectStatus = reject; });
+  const { document } = await boot({ statusGate });
+  const badge = () => document.getElementById("tab-pane").querySelectorAll(".pill-neutral")[0];
+  assert.equal(badge().textContent, "Loading…");
+  rejectStatus(new Error("Status request failed"));
+  await new Promise(setImmediate);
+  assert.equal(badge().textContent, "Unavailable");
 });
 
 for (const failure of [false, true]) {
@@ -327,49 +372,70 @@ test("Dashboard and testing appears before the alternative sandboxes without a f
     "podman pull quay.io/aipcc/base-images/agentic/codex:0.167.0");
 });
 
-for (const [tab, groupClass, cardClass] of [
-  ["images", ".image-group", ".image-card"],
-  ["docs", ".docs-group", ".doc-card"],
+for (const [tab, groupClass, cardClass, includeCards] of [
+  ["images", ".image-group", ".image-card", true],
+  ["docs", ".docs-group", ".doc-card", false],
 ]) {
-  test(`${tab} shortcuts scroll to and focus the corresponding visible groups`, async () => {
+  test(`${tab} shortcuts scroll to and focus each listed destination`, async () => {
     const { document } = await boot();
     document.getElementById(`tab-${tab}`).listeners.click();
     const pane = document.getElementById("tab-pane");
     const groups = pane.querySelectorAll(groupClass);
     const shortcuts = pane.querySelectorAll(".quick-nav-jump");
-    assert.equal(shortcuts.length, groups.length);
     assert.equal(groups.length, 3);
+    const targets = groups.flatMap(group => {
+      const cards = group.querySelectorAll(cardClass);
+      assert.ok(cards.length > 0);
+      return includeCards ? [group, ...cards] : [group];
+    });
+    assert.equal(shortcuts.length, targets.length);
 
-    for (const [index, group] of groups.entries()) {
-      assert.equal(group.tagName, "section");
-      assert.ok(group.querySelectorAll(cardClass).length > 0);
-      const heading = descendants(group).find(node => node.tagName === "h3");
+    for (const [index, target] of targets.entries()) {
+      const heading = descendants(target).find(node => ["h3", "h4"].includes(node.tagName));
       assert.equal(shortcuts[index].textContent, heading.textContent);
-      group.scrollIntoView = () => { group.scrolled = true; };
       shortcuts[index].listeners.click();
-      assert.equal(heading.focused, true);
-      assert.equal(group.scrolled, true);
+      assert.equal(document.activeElement, heading);
+      assert.equal(target.scrolled, true);
       assert.deepEqual(shortcuts.filter(node => node.attributes["aria-current"] === "location"), [shortcuts[index]]);
     }
   });
 }
+
+test("an image shortcut keeps focus on its card after the snapshot loads", async () => {
+  let resolveStatus;
+  const statusGate = new Promise(resolve => { resolveStatus = resolve; });
+  const { document } = await boot({ statusGate });
+  document.getElementById("tab-images").listeners.click();
+  const pane = document.getElementById("tab-pane");
+  const shortcut = () => pane.querySelectorAll(".quick-nav-jump").find(jump => jump.textContent === "Supervisor");
+  shortcut().listeners.click();
+  const previousHeading = document.activeElement;
+  assert.equal(previousHeading.textContent, "Supervisor");
+  resolveStatus();
+  await new Promise(setImmediate);
+  assert.equal(document.activeElement.textContent, "Supervisor");
+  assert.notEqual(document.activeElement, previousHeading);
+  assert.equal(shortcut().attributes["aria-current"], "location");
+});
 
 test("the image nav marker follows scrolling in either direction", async () => {
   const { document, context } = await boot();
   document.getElementById("tab-images").listeners.click();
   const pane = document.getElementById("tab-pane");
   const groups = pane.querySelectorAll(".image-group");
+  const [gateway, supervisor] = pane.querySelectorAll(".image-card");
   const shortcuts = pane.querySelectorAll(".quick-nav-jump");
   const current = () => shortcuts.findIndex(node => node.attributes["aria-current"] === "location");
   assert.equal(current(), 0);
 
+  const targets = [groups[0], gateway, supervisor];
   for (const [tops, expected] of [
-    [[-720, 100, 620], 1],
-    [[-1290, -470, 50], 2],
-    [[-710, 110, 630], 1],
-    [[-620, 200, 720], 0],
+    [[-200, 100, 300], 1],
+    [[-400, -100, 100], 2],
+    [[-190, 110, 310], 1],
+    [[-100, 200, 400], 0],
   ]) {
-    groups.forEach((group, index) => { group.top = tops[index]; });
+    targets.forEach((target, index) => { target.top = tops[index]; });
     context.window.listeners.scroll();
     assert.equal(current(), expected);
   }

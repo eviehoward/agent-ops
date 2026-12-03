@@ -512,6 +512,10 @@ function renderOverview(product, live) {
 
   const status = el("div", "card overview-status");
   status.append(el("span", "overview-label", "Project activity"), el("h4", null, "Status"));
+  const core = (product.images || []).filter(image => image.release);
+  if (product.releaseRepo || core.length || live?.releases?.length) {
+    status.append(renderOverviewReleaseStatus(live?.releases || [], core));
+  }
   status.append(el("p", null, "See the latest image and CI information from the status snapshot."));
   const button = el("button", "btn btn-secondary", "View status →");
   button.type = "button";
@@ -523,6 +527,30 @@ function renderOverview(product, live) {
   cards.append(status);
   section.append(cards);
   return section;
+}
+
+function renderOverviewReleaseStatus(releases, core) {
+  const latest = newestReleases(releases)[0];
+  let label = "Missing";
+  let color = "pill-bad";
+  if (liveDataError) {
+    [label, color] = ["Unavailable", "pill-neutral"];
+  } else if (!liveData) {
+    [label, color] = ["Loading…", "pill-neutral"];
+  } else if (latest?.components?.length) {
+    const results = new Map(latest.components.map(({ repository, found }) => [repository, found]));
+    const required = core.length ? core.map(image => results.get(image.repository)) : [...results.values()];
+    if (latest.allBuilt && required.every(found => found === true)) {
+      [label, color] = ["Complete", "pill-ok"];
+    } else if (required.some(found => found !== false)) {
+      [label, color] = ["Incomplete", "pill-warn"];
+    }
+  }
+
+  const summary = el("div", "overview-release");
+  summary.append(el("span", null, "Latest release"), el("span", `pill ${color}`, label));
+  if (latest) summary.append(el("code", "overview-release-tag", latest.tag));
+  return summary;
 }
 
 function renderHero(p) {
@@ -671,7 +699,13 @@ function renderReleaseRows(releases) {
   return rows;
 }
 
-function renderReleaseList(releases, heading) {
+const releaseTagOrder = new Intl.Collator("en", { numeric: true });
+
+function newestReleases(releases) {
+  return [...releases].sort((a, b) => releaseTagOrder.compare(b.tag, a.tag));
+}
+
+function renderReleaseList(newestFirst, heading) {
   const container = el("div");
   const controls = el("header", "image-group-header release-controls");
   const label = el("div");
@@ -681,8 +715,6 @@ function renderReleaseList(releases, heading) {
   list.id = "release-list";
   const pagerContainer = el("div");
 
-  const tagOrder = new Intl.Collator("en", { numeric: true });
-  const newestFirst = [...releases].sort((a, b) => tagOrder.compare(b.tag, a.tag));
   const latestAvailable = newestFirst[0]?.allBuilt && newestFirst[0].components?.length ? newestFirst[0] : null;
   if (latestAvailable) {
     const commands = latestAvailable.components.map(({ repository, tag }) => `podman pull ${repository}:${tag}`);
@@ -753,7 +785,7 @@ function renderReleaseList(releases, heading) {
   function updateRevisionOptions() {
     const selected = revision.select.value;
     const revisions = [...new Set(releasesForVersion().map(releaseRevision).filter(Boolean))];
-    revisions.sort((a, b) => tagOrder.compare(b, a));
+    revisions.sort((a, b) => releaseTagOrder.compare(b, a));
     revision.setOptions([["", "All revisions"], ...revisions.map(value => [value, value])]);
     if (revisions.includes(selected)) revision.select.value = selected;
     updateList();
@@ -823,12 +855,12 @@ function renderReleases(product, live) {
     section.append(el("p", "section-lead", "Release data unavailable."));
     return section;
   }
-  const releases = live?.releases || [];
+  const releases = newestReleases(live?.releases || []);
   if (!releases.length) {
     section.append(el("p", "section-lead", "No version-tagged releases found."));
     return section;
   }
-  const latest = [...releases].sort((a, b) => new Intl.Collator("en", { numeric: true }).compare(b.tag, a.tag))[0];
+  const [latest] = releases;
   if (!latest.allBuilt || !latest.components?.length) {
     const message = latest.components?.some(comp => comp.found === null)
       ? "Some image tags for the latest versioned release could not be checked."
@@ -915,7 +947,8 @@ function renderImageCard(img, liveImg, sharedTag) {
   const card = el("article", "image-card");
   const header = el("header", "image-header");
   const title = el("div", "image-title");
-  title.append(el("h4", null, img.name));
+  const heading = el("h4", null, img.name);
+  title.append(heading);
   if (img.role) title.append(el("p", "role", img.role));
   header.append(title);
   card.append(header);
@@ -979,7 +1012,7 @@ function renderImageCard(img, liveImg, sharedTag) {
   }
   history.append(extLink(tagsUrl, "Browse all tags on Quay ↗", "image-tags-link"));
   card.append(history);
-  return { card, update };
+  return { card, heading, update };
 }
 
 function coreImageReleases(core, live) {
@@ -1009,26 +1042,35 @@ function renderQuickNav(destinations) {
     currentJump = jump;
   }
 
-  const jumps = destinations.map(({ group, heading }) => {
-    heading.tabIndex = -1;
-    heading.dataset.quickNavDestination = heading.textContent;
-    const item = el("li");
-    const jump = el("button", "quick-nav-jump", heading.textContent);
-    jump.type = "button";
-    heading.addEventListener("focus", () => {
-      markCurrent(jump);
-      jumpScrollY = window.scrollY;
-    });
-    jump.addEventListener("click", () => {
-      markCurrent(jump);
-      heading.focus({ preventScroll: true });
-      group.scrollIntoView({ block: "start", behavior: "instant" });
-      jumpScrollY = window.scrollY;
-    });
-    item.append(jump);
-    links.append(item);
-    return { group, jump };
-  });
+  const jumps = [];
+  function appendLinks(list, entries) {
+    for (const { target, heading, children } of entries) {
+      heading.tabIndex = -1;
+      heading.dataset.quickNavDestination = String(jumps.length);
+      const item = el("li");
+      const jump = el("button", "quick-nav-jump", heading.textContent);
+      jump.type = "button";
+      heading.addEventListener("focus", () => {
+        markCurrent(jump);
+        jumpScrollY = window.scrollY;
+      });
+      jump.addEventListener("click", () => {
+        markCurrent(jump);
+        heading.focus({ preventScroll: true });
+        target.scrollIntoView({ block: "start", behavior: "instant" });
+        jumpScrollY = window.scrollY;
+      });
+      jumps.push({ target, jump });
+      item.append(jump);
+      list.append(item);
+      if (children?.length) {
+        const sublist = el("ul", "quick-nav-sublist");
+        appendLinks(sublist, children);
+        item.append(sublist);
+      }
+    }
+  }
+  appendLinks(links, destinations);
 
   markCurrent(jumps[0].jump);
   updateQuickNav = (resized = false) => {
@@ -1041,7 +1083,7 @@ function renderQuickNav(destinations) {
     if (page?.scrollTop > 0) {
       const scrollRange = page.scrollHeight - page.clientHeight;
       const remaining = scrollRange - page.scrollTop;
-      const lastTop = last.group.getBoundingClientRect().top;
+      const lastTop = last.target.getBoundingClientRect().top;
       if (remaining <= 1 && lastTop < window.innerHeight) {
         markCurrent(last.jump);
         return;
@@ -1053,8 +1095,8 @@ function renderQuickNav(destinations) {
       }
     }
     let current = jumps[0].jump;
-    for (const { group, jump } of jumps) {
-      if (group.getBoundingClientRect().top > readingLine) break;
+    for (const { target, jump } of jumps) {
+      if (target.getBoundingClientRect().top > readingLine) break;
       current = jump;
     }
     markCurrent(current);
@@ -1070,7 +1112,7 @@ function renderImages(product, live) {
   const imageGroups = el("div", "image-groups");
   const destinations = [];
 
-  function addGroup(title, description) {
+  function addGroup(title, description, cards) {
     const group = el("section", "image-group");
     const header = el("header", "image-group-header");
     const heading = el("h3", null, title);
@@ -1078,10 +1120,14 @@ function renderImages(product, live) {
     label.append(heading);
     if (description) label.append(el("p", null, description));
     header.append(label);
-    group.append(header);
+    group.append(header, ...cards.map(({ card }) => card));
     imageGroups.append(group);
-    destinations.push({ group, heading });
-    return { group, header, heading };
+    destinations.push({
+      target: group,
+      heading,
+      children: cards.map(({ card, heading }) => ({ target: card, heading })),
+    });
+    return { header, heading };
   }
 
   const observedImage = image => (live?.images || []).find(observed =>
@@ -1096,19 +1142,17 @@ function renderImages(product, live) {
   }
 
   if (core.length) {
-    const { group, header, heading } = addGroup("Core images", "Each release tag is available for all core images.");
-    heading.id = "core-images";
     const releases = coreImageReleases(core, live);
     const defaults = new Set(core.map(defaultImageTag));
     const defaultLabel = defaults.size !== 1 ? "Default tags"
       : defaults.has("odh-stable") ? "odh-stable (rolling)" : defaultImageTag(core[0]);
     const picker = imageTagPicker("Core tag", [["", defaultLabel], ...[...releases.keys()].map(tag => [tag, tag])]);
-    header.append(picker.field);
-
     const cards = core.map(image => renderImageCard(image, observedImage(image),
       () => releases.get(picker.select.value)?.get(image.repository)));
+    const { header, heading } = addGroup("Core images", "Each release tag is available for all core images.", cards);
+    heading.id = "core-images";
+    header.append(picker.field);
     picker.select.addEventListener("change", () => cards.forEach(({ update }) => update()));
-    group.append(...cards.map(({ card }) => card));
   }
 
   const groupDescriptions = new Map([
@@ -1116,8 +1160,8 @@ function renderImages(product, live) {
     ["Alternative runtimes", "Choose a sandbox image with your preferred agent harness built in."],
   ]);
   for (const [title, members] of groups) {
-    const { group } = addGroup(title, groupDescriptions.get(title));
-    group.append(...members.map(image => renderImageCard(image, observedImage(image)).card));
+    const cards = members.map(image => renderImageCard(image, observedImage(image)));
+    addGroup(title, groupDescriptions.get(title), cards);
   }
   if (!images.length) {
     imageGroups.append(el("p", "section-lead", "No container images listed."));
@@ -1390,7 +1434,7 @@ function renderDocs(p, live) {
     updateCards("latest");
     group.append(grid);
     docsGroups.append(group);
-    destinations.push({ group, heading: title });
+    destinations.push({ target: group, heading: title });
   }
   section.append(intro);
   if (destinations.length) section.append(renderQuickNav(destinations));
