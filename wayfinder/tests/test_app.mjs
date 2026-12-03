@@ -110,7 +110,8 @@ async function boot({ status = { products: [] }, catalogData = catalog, statusFa
 }
 
 test("Get started and the first install card open the Agent Ops guide", async () => {
-  const { roots } = await boot();
+  const { roots, document } = await boot();
+  document.getElementById("tab-install").listeners.click();
   const nodes = descendants(roots["content-inner"]);
   assert.equal(nodes.find(n => n.textContent === "Get started →").href, guide);
   const card = nodes.find(n => n.className === "card");
@@ -128,7 +129,7 @@ test("Get started and the first install card open the Agent Ops guide", async ()
 
 test("overview links catalog highlights and opens the status tab without live data", async () => {
   const { document } = await boot({ statusFailure: "http" });
-  document.getElementById("tab-overview").listeners.click();
+  assert.ok(document.getElementById("tab-overview").classList.contains("active"));
   const pane = document.getElementById("tab-pane");
   const links = pane.querySelectorAll(".doc-card");
   assert.equal(links[0].href, catalog.products[0].docs[0].url);
@@ -142,7 +143,6 @@ test("overview links catalog highlights and opens the status tab without live da
 
 test("overview supports a product without guides or images", async () => {
   const { document } = await boot({ catalogData: { products: [{ key: "openshell", name: "Example" }] } });
-  document.getElementById("tab-overview").listeners.click();
   const pane = document.getElementById("tab-pane");
   assert.equal(pane.querySelectorAll(".doc-card").length, 0);
   assert.equal(pane.querySelectorAll(".overview-status").length, 1);
@@ -269,6 +269,7 @@ test("release quick copy is available only when the newest release has images", 
 
 test("Install description links open and focus their dashboard tabs", async () => {
   const { document } = await boot();
+  document.getElementById("tab-install").listeners.click();
   const pane = document.getElementById("tab-pane");
   for (const [id, label, heading] of [
     ["docs", "documentation", "Documentation"],
@@ -290,6 +291,7 @@ test("Install description links open and focus their dashboard tabs", async () =
 
 test("Quick install shows the stable pull commands and Python SDK command", async () => {
   const { document } = await boot();
+  document.getElementById("tab-install").listeners.click();
   const grid = document.getElementById("install-quick");
   const pickers = descendants(grid).filter(node => node.tagName === "select");
   assert.equal(pickers.length, 0);
@@ -691,7 +693,7 @@ test("Status shows runner identity and copies the tagged pull command", async ()
   const card = pane.querySelectorAll(".e2e-image")[0];
   assert.equal(card.firstElementChild.firstElementChild.textContent, "E2E test runner image");
   assert.match(card.textContent, /odh-stable \(rolling tag\)/);
-  assert.match(card.textContent, /Published .* UTC/);
+  assert.match(card.textContent, /Tag updated .* UTC/);
   assert.equal(card.querySelectorAll(".e2e-build-details")[0].firstElementChild.textContent,
     "Built from fd7a8b4 ↗ (current with main)");
   const [upToDate] = card.querySelectorAll(".e2e-build-badge");
