@@ -28,6 +28,8 @@ Source migrated from `dimakis/ai-platform-status` at
 
 The site is a single-page app with a persistent sidebar listing every product.
 Adding a new product means adding an entry to `products.json` and running sync.
+The Overview tab highlights the first guide and container image in the catalog,
+with a shortcut to the project's status.
 
 ## OpenShell sources
 

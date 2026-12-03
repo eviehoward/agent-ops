@@ -126,6 +126,28 @@ test("Get started and the first install card open the Agent Ops guide", async ()
   assert.equal(roots["content-inner"].textContent.includes("undefined"), false);
 });
 
+test("overview links catalog highlights and opens the status tab without live data", async () => {
+  const { document } = await boot({ statusFailure: "http" });
+  document.getElementById("tab-overview").listeners.click();
+  const pane = document.getElementById("tab-pane");
+  const links = pane.querySelectorAll(".doc-card");
+  assert.equal(links[0].href, catalog.products[0].docs[0].url);
+  assert.equal(links[1].href, "https://quay.io/repository/opendatahub/odh-openshell-gateway?tab=tags");
+  assert.match(links[1].textContent, /Gateway/);
+  pane.querySelectorAll(".overview-status")[0].children.find(node => node.tagName === "button").listeners.click();
+  assert.match(document.getElementById("tab-status").className, /\bactive\b/);
+  assert.equal(document.activeElement, document.getElementById("tab-status"));
+  assert.match(pane.textContent, /CI status/);
+});
+
+test("overview supports a product without guides or images", async () => {
+  const { document } = await boot({ catalogData: { products: [{ key: "openshell", name: "Example" }] } });
+  document.getElementById("tab-overview").listeners.click();
+  const pane = document.getElementById("tab-pane");
+  assert.equal(pane.querySelectorAll(".doc-card").length, 0);
+  assert.equal(pane.querySelectorAll(".overview-status").length, 1);
+});
+
 for (const failure of [false, true]) {
   test(`catalog and tabs work before status ${failure ? "fails" : "loads"}`, async () => {
     let resolve, reject;
