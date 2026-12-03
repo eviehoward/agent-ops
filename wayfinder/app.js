@@ -451,7 +451,7 @@ function renderTabs(product, live) {
     btn.id = `tab-${tab.id}`;
     btn.dataset.tab = tab.id;
     btn.type = "button";
-    if (tab.id === (activeTab || "install")) btn.classList.add("active");
+    if (tab.id === activeTab) btn.classList.add("active");
     btn.addEventListener("click", () => switchTab(tab.id, product, live));
     bar.append(btn);
   }
@@ -561,7 +561,7 @@ function renderE2eImage(image, observed, product, live) {
   const { pull } = cmdBlock(`podman pull ${image.repository}:${tag}`, "Copy pull command");
   const details = imageTagDetails(image, `e2e-sha-${imageIdentity(image)}`);
   const meta = [tag === "odh-stable" ? `${tag} (rolling tag)` : tag];
-  if (timestamp) meta.push(`Published ${formatDate(timestamp, "UTC")} UTC`);
+  if (timestamp) meta.push(`Tag updated ${formatDate(timestamp, "UTC")} UTC`);
   details.update(meta.join(" · "), digest);
   card.append(pull, details.meta, details.digest);
   if (!observed || observed.unavailable) {
@@ -1401,6 +1401,7 @@ function renderDocs(p, live) {
 /* ── Product page assembly ──────────────────────────────────────────── */
 
 function renderProduct(p) {
+  activeTab ??= "overview";
   const live = liveProduct(p.key);
   const fragment = document.createDocumentFragment();
   fragment.append(renderHero(p));
@@ -1412,7 +1413,6 @@ function renderProduct(p) {
   fragment.append(renderTabs(p, live));
   const pane = el("div", null);
   pane.id = "tab-pane";
-  activeTab = activeTab || "install";
   pane.append(renderTabContent(activeTab, p, live));
   fragment.append(pane);
   contentInner.replaceChildren(fragment);
