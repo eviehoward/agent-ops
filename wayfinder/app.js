@@ -436,6 +436,7 @@ function selectProduct(key) {
 /* ── Tab system ─────────────────────────────────────────────────────── */
 
 const TABS = [
+  { id: "overview", label: "Overview" },
   { id: "install", label: "Install" },
   { id: "images", label: "Container Images" },
   { id: "docs", label: "Documentation" },
@@ -474,6 +475,7 @@ function renderTabContent(tabId, product, live) {
   updateQuickNav = null;
   const frag = document.createDocumentFragment();
   switch (tabId) {
+    case "overview": frag.append(renderOverview(product, live)); break;
     case "status": frag.append(renderStatus(product, live)); break;
     case "releases": frag.append(renderReleases(product, live)); break;
     case "images": frag.append(renderImages(product, live)); break;
@@ -484,6 +486,44 @@ function renderTabContent(tabId, product, live) {
 }
 
 /* ── Renderers ──────────────────────────────────────────────────────── */
+
+function renderOverview(product, live) {
+  const section = el("div", "section overview-section");
+  section.append(el("h2", null, "Overview"));
+  section.append(el("p", "section-lead", "A few places to start exploring this project."));
+  const cards = el("div", "cards overview-cards");
+  const doc = (product.docs || []).find(item => item.url);
+  const image = (product.images || [])[0];
+
+  if (doc) {
+    const card = extLink(doc.url, null, "card doc-card");
+    card.append(el("span", "overview-label", "Guide"), el("h4", null, doc.title));
+    if (doc.detail) card.append(el("p", null, doc.detail));
+    card.append(el("span", "doc-open", "Open guide ↗"));
+    cards.append(card);
+  }
+  if (image) {
+    const card = extLink(imageTagsUrl(image), null, "card doc-card");
+    card.append(el("span", "overview-label", "Container image"), el("h4", null, image.name));
+    if (image.role) card.append(el("p", null, image.role));
+    card.append(el("span", "doc-open", "View on Quay ↗"));
+    cards.append(card);
+  }
+
+  const status = el("div", "card overview-status");
+  status.append(el("span", "overview-label", "Project activity"), el("h4", null, "Status"));
+  status.append(el("p", null, "See the latest image and CI information from the status snapshot."));
+  const button = el("button", "btn btn-secondary", "View status →");
+  button.type = "button";
+  button.addEventListener("click", () => {
+    switchTab("status", product, live);
+    document.getElementById("tab-status")?.focus();
+  });
+  status.append(button);
+  cards.append(status);
+  section.append(cards);
+  return section;
+}
 
 function renderHero(p) {
   const hero = el("div", "hero");
