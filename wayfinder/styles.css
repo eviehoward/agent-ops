@@ -13,7 +13,7 @@
   --sidebar-bg: #1a1a1a;
   --sidebar-ink: #e0e0e0;
   --sidebar-hover: #2a2a2a;
-  --sidebar-active: #ee0000;
+  --sidebar-active: #c8102e;
   --ok: #3e8635;
   --bad: #c9190b;
   --warn: #f0ab00;
@@ -293,6 +293,31 @@ body {
   margin-bottom: .6rem;
 }
 
+.overview-label {
+  color: var(--ink-secondary);
+  font-size: .75rem;
+  font-weight: 600;
+  letter-spacing: .04em;
+  margin-bottom: .5rem;
+  text-transform: uppercase;
+}
+.overview-status h4 { margin-bottom: .25rem; }
+.overview-status .btn { align-self: flex-start; margin-top: auto; }
+
+.overview-release {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem .5rem;
+  margin: .25rem 0 .6rem;
+  font-size: .84rem;
+}
+
+.overview-release-tag {
+  color: var(--ink-secondary);
+  overflow-wrap: anywhere;
+}
+
 .install-group + .install-group { margin-top: 1.75rem; }
 .image-group-header.install-group-header { margin-bottom: .75rem; }
 .install-options {
@@ -458,6 +483,15 @@ a.doc-card:focus-visible .doc-open,
   margin-top: .25rem;
 }
 
+.quick-nav .quick-nav-sublist {
+  margin-top: 0;
+  margin-inline-start: .75rem;
+}
+
+.quick-nav:has(.quick-nav-sublist) > ul {
+  gap: .5rem 1rem;
+}
+
 .quick-nav-jump {
   position: relative;
   padding: .375rem .25rem;
@@ -466,6 +500,7 @@ a.doc-card:focus-visible .doc-open,
   color: var(--ink-secondary);
   font: inherit;
   text-align: left;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
@@ -500,12 +535,17 @@ a.doc-card:focus-visible .doc-open,
     margin-top: 0;
     position: sticky;
     top: 1.5rem;
+    max-height: calc(100vh - 3rem);
+    overflow-y: auto;
+    padding-inline-start: .375rem;
   }
 
   .quick-nav ul { display: block; }
+  .quick-nav > ul > li + li:has(.quick-nav-sublist) { margin-top: .375rem; }
 }
 
 .image-group,
+.image-card,
 #core-images,
 .docs-group { scroll-margin-top: 3.5rem; }
 

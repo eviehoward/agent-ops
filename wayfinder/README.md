@@ -28,6 +28,10 @@ Source migrated from `dimakis/ai-platform-status` at
 
 The site is a single-page app with a persistent sidebar listing every product.
 Adding a new product means adding an entry to `products.json` and running sync.
+Each product opens on the Overview tab, which highlights the first guide and
+container image in the catalog and links to the project's status.
+The Container Images quick navigation jumps to each image group and individual
+image card.
 
 ## OpenShell sources
 
@@ -47,9 +51,13 @@ is behind, the card can link to a queued, running, or failed E2E build for the
 newer head of `main`.
 
 The Releases tab discovers `vX.Y.Z-rhaiv.N` tags from ODH midstream and checks
-the four core images in Quay. The Documentation tab separately uses NVIDIA’s
-published documentation versions, refreshed with the status snapshot. Latest is
-the version NVIDIA labels as latest at sync time; Dev follows development builds.
+the four core images in Quay. Overview shows the latest versioned release tag
+and its status. Complete means every core image was found, Incomplete means
+some images are missing or could not be verified, and Missing means there is
+no release entry or no matching core images were found. The Documentation tab
+uses NVIDIA’s published documentation versions, refreshed with the status
+snapshot. Latest is the version NVIDIA labels as latest at sync time; Dev
+follows development builds.
 A page absent from a selected version is marked unavailable. If version metadata
 cannot be fetched, links still open the latest docs and NVIDIA’s own selector.
 If metadata is unavailable for an individual page, that page is marked
