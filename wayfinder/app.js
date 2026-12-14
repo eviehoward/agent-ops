@@ -32,13 +32,6 @@ function formatDate(value, timeZone) {
   return new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone }).format(d);
 }
 
-function formatDate(value, timeZone) {
-  if (!value) return "";
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return String(value);
-  return new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone }).format(d);
-}
-
 function extLink(url, text, cls) {
   const a = el("a", cls, text);
   a.href = url;
@@ -458,7 +451,7 @@ function renderTabs(product, live) {
     btn.id = `tab-${tab.id}`;
     btn.dataset.tab = tab.id;
     btn.type = "button";
-    if (tab.id === activeTab) btn.classList.add("active");
+    if (tab.id === (activeTab || "overview")) btn.classList.add("active");
     btn.addEventListener("click", () => switchTab(tab.id, product, live));
     bar.append(btn);
   }
@@ -518,7 +511,7 @@ function renderOverview(product, live) {
   }
 
   const install = el("div", "card overview-status");
-  install.append(el("span", "overview-label", "Get started"), el("h4", null, "Instalation"));
+  install.append(el("span", "overview-label", "Get started"), el("h4", null, "Installation"));
   install.append(el("p", null, "Find commands and options for setting up this project."));
   const installButton = el("button", "btn btn-secondary", "View install options →");
   installButton.type = "button";
@@ -546,8 +539,6 @@ function renderOverview(product, live) {
   cards.append(status);
   section.append(cards);
 
-  install.append(installButton);
-  cards.append(install);
   return section;
 }
 
