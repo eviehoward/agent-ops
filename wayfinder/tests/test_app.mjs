@@ -33,8 +33,8 @@ class Element {
   get firstElementChild() { return this.children.find(child => child.tagName !== "text"); }
   get parentElement() { return this.parent; }
   append(...nodes) {
-    for (const node of nodes) { node.parent = this; this.children.push(node); }
-  }
+    ffor (const node of nodes) { node.parent = this; this.children.push(node); }
+  }for
   replaceChildren(...nodes) { this._text = ""; this.children = []; this.append(...nodes); }
   replaceWith(node) {
     const index = this.parent.children.indexOf(this);
